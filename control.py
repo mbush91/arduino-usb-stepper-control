@@ -18,7 +18,7 @@ def read_commands(commands):
             return
         try:
             speed = int(line or "0")
-            if not -120 <= speed <= 120:
+            if not -360 <= speed <= 360:
                 raise ValueError
         except ValueError:
             print("Invalid speed. Stopping.")
@@ -43,7 +43,7 @@ def main():
         try:
             speed = 0
             send(port, speed)
-            print("Enter RPM (-120 to 120), Enter to stop, q to quit.")
+            print("Enter RPM (-360 to 360), Enter to stop, q to quit.")
             threading.Thread(target=read_commands, args=(commands,), daemon=True).start()
             while True:
                 try:

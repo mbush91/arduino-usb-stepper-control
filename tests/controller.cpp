@@ -42,6 +42,14 @@ void tick(int ms) {
 int pattern() {
   return pins[8] + 2*pins[9] + 4*pins[10] + 8*pins[11];
 }
+// Refresh 300 RPM every 250 ms, as control.py does, while ramping from rest.
+void rampTo300() {
+  for (int i = 1; i <= 12; ++i) {
+    input("300");
+    tick(250);
+    if (i % 4 == 0) assert(rpm == 25 * i && enabled());
+  }
+}
 int main() {
   for (int &pin : pins) pin = unset;
   for (int &mode : modes) mode = unset;
@@ -65,7 +73,7 @@ int main() {
   assert(phase == (p+3)%4 && pattern() == patterns[phase]);
   tick(295);
   assert(released() && target == 0);
-  for (auto bad : {"121", "-121", "9x", "", "-", "0000001"}) {
+  for (auto bad : {"361", "-361", "9x", "", "-", "0000001"}) {
     input("120");
     tick(100);
     assert(enabled());
@@ -77,4 +85,21 @@ int main() {
   assert(enabled());
   input("0");
   assert(released() && Serial.reply == "OK");
+  input("360");
+  assert(target == 360 && Serial.reply == "OK");
+  input("-360\r");
+  assert(target == -360 && Serial.reply == "OK");
+  input("0");
+  rampTo300();
+  p = phase;
+  tick(1);  // 300 RPM is one step per millisecond
+  assert(phase == (p+1)%4 && pattern() == patterns[phase]);
+  input("0");
+  assert(released() && rpm == 0 && Serial.reply == "OK");
+  rampTo300();
+  input("300");
+  tick(1499);
+  assert(rpm == 300 && enabled());
+  tick(1);
+  assert(released() && rpm == 0 && target == 0);
 }

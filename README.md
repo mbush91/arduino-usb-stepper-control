@@ -71,7 +71,7 @@ Secure the unloaded motor and keep motor power off while starting the script, be
 | 0 or blank line | Immediately release both coils |
 | q | Stop and exit |
 
-Range is **−120 to +120 whole RPM**. Speed is commanded, with no encoder feedback. If it buzzes, stop and check coil pairs, then try a lower speed. If direction is reversed, swap black and green with power off. Stop and turn motor power off before unplugging USB or restarting the script. Released motors have no powered holding torque.
+Range is **−360 to +360 whole RPM**, ramped at 100 RPM/s, so 300 RPM takes about 3 seconds. This is the command limit, not a guaranteed speed. Attainable speed depends on the load, supply, driver and motor, and torque falls as speed rises. Speed is commanded, with no encoder feedback, so a stalled motor is not detected. Increase speed gradually. If it buzzes or stalls, stop and check coil pairs, then try a lower speed. If direction is reversed, swap black and green with power off. Stop and turn motor power off before unplugging USB or restarting the script. Released motors have no powered holding torque.
 
 ## Automation and builds
 

@@ -2,7 +2,7 @@
 const byte enablePins[] = {7, 6};  // ENA, ENB. Always switched together
 const byte inputs[] = {8, 9, 10, 11};
 const byte patterns[] = {0x5, 0x6, 0xA, 0x9};  // Bit 0 is IN1
-const int maxRpm = 120;
+const int maxRpm = 360;
 const uint32_t timeoutMs = 1500;
 int target = 0, rpm = 0;
 byte phase = 0;
