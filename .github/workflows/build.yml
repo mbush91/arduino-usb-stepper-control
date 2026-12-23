@@ -1,0 +1,27 @@
+name: Uno firmware
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test serial commands and motor outputs
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror tests/controller.cpp -o /tmp/controller
+          /tmp/controller
+          python3 -m py_compile control.py
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr@1.8.6
+          arduino-cli compile --fqbn arduino:avr:uno --output-dir build StepperUSB
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uno-usb-stepper
+          if-no-files-found: error
+          path: |
+            build/StepperUSB.ino.hex
+            control.py
+            README.md

@@ -1,0 +1,76 @@
+# USB speed control for a 17HS08-1004S
+
+Control an Arduino Uno R3 and L298N from a laptop. Type **15** for 15 RPM, **-15** to reverse or **0** to release the motor. Keep the terminal open.
+
+## 1. Wire with all power disconnected
+
+Use a common L298N module with flyback diodes, heatsink and removable regulator jumper. **Remove all three jumpers** (5V-EN, ENA, ENB). Verify the module accepts external 5 V logic with 5V-EN removed. Use the ENA/ENB signal pins, avoiding the adjacent 5 V pins.
+
+### USB and logic
+
+```mermaid
+flowchart LR
+    PC[Laptop] -->|USB data cable| U[Uno R3]
+    U -->|5V| L[L298N logic 5V]
+    U ---|GND| G[Common GND]
+    U -->|D7| E[ENA and ENB tied together]
+    E --- R[10 kΩ pull-down] --- G
+    U -->|D8| A[IN1]
+    U -->|D9| B[IN2]
+    U -->|D10| C[IN3]
+    U -->|D11| D[IN4]
+```
+
+### Motor and external power
+
+```mermaid
+flowchart LR
+    S[Regulated 5 V DC / 2 A] -->|positive| V[L298N VS marked +12V]
+    S ---|negative| G[L298N GND and Uno GND]
+    A[OUT1] --- R1[2.2 Ω / 5 W] --- B[Black A+]
+    C[OUT2] --- D[Green A-]
+    E[OUT3] --- R2[2.2 Ω / 5 W] --- F[Red B+]
+    H[OUT4] --- I[Blue B-]
+```
+
+- **Use 5 V on VS even if labeled +12V.** Keep motor power separate from Uno 5V. Connect all grounds. Never connect or disconnect motor wires under power.
+- The [motor](https://www.omc-stepperonline.com/download/17HS08-1004S.pdf) is rated 1 A per phase, 3.7 Ω nominal. Check each disconnected pair with a meter if colors differ.
+- The [L298N](https://www.st.com/resource/en/datasheet/l298.pdf) has no built-in winding current regulation. Include both series resistors (±5% or better). At 5 V nominal, even ignoring bridge losses, 5 / (3.7 + 2.2) ≈ 0.85 A per phase at rest. Expect reduced torque. Keep hot resistors and heatsink clear of wiring.
+
+## 2. Upload once
+
+Leave motor power off. Connect USB. In [Arduino IDE](https://www.arduino.cc/en/software/), open **StepperUSB/StepperUSB.ino**, select **Arduino Uno** and its port, then **Upload**. Close Serial Monitor.
+
+## 3. Run from the laptop
+
+On Ubuntu, run from the repository directory. Substitute the port shown in the IDE.
+
+```sh
+sudo apt install python3-serial
+python3 control.py /dev/ttyACM0
+```
+
+On Windows use `py -m pip install pyserial` then `py control.py COM3`. For Ubuntu permission errors run `sudo usermod -aG dialout "$USER"` and log out and back in.
+
+Secure the unloaded motor. When the prompt appears, switch on the external supply. Press Enter after each command.
+
+| Input | Result |
+| --- | --- |
+| 15 | Start slowly, nominally clockwise viewed from shaft end |
+| 45 | Ramp to 45 RPM |
+| -15 | Ramp through zero and reverse |
+| 0 or blank line | Immediately release both coils |
+| q | Stop and exit |
+
+Range is **−120 to +120 whole RPM**. Speed is commanded, with no encoder feedback. If it buzzes, stop and check coil pairs, then try a lower speed. If direction is reversed, swap black and green with power off. Stop and turn motor power off before unplugging USB. Released motors have no powered holding torque.
+
+## Automation and builds
+
+USB serial uses 115200 baud, 8N1. After reset wait for `READY`. Send signed decimal RPM followed by LF or CRLF every 250 ms. Expect `OK`. Invalid lines return `ERR` and release the coils. After 1.5 seconds without a valid command the Uno releases both coils. A single Serial Monitor command therefore runs only briefly.
+
+[GitHub Actions](https://github.com/mbush91/arduino-usb-stepper-control/actions/workflows/build.yml) tests and compiles every push and pull request. Download **uno-usb-stepper** from a successful run. To flash the extracted binary with [Arduino CLI](https://arduino.github.io/arduino-cli/), install the AVR core and run from the extracted directory:
+
+```sh
+arduino-cli core install arduino:avr
+arduino-cli upload -b arduino:avr:uno -p /dev/ttyACM0 --input-file build/StepperUSB.ino.hex
+```
