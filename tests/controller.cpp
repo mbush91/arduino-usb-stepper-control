@@ -5,11 +5,17 @@
 using byte = uint8_t;
 enum {LOW, HIGH, OUTPUT};
 #define F(x) x
+const int unset = -1;
 int pins[14];
+int modes[14];
 uint32_t clockMs;
 uint32_t millis() { return clockMs; }
 uint32_t micros() { return clockMs * 1000; }
-void pinMode(byte, int) {}
+void pinMode(byte pin, int mode) {
+  // Each enable must be driven LOW before it becomes an output.
+  if (pin == 6 || pin == 7) assert(pins[pin] == LOW);
+  modes[pin] = mode;
+}
 void digitalWrite(byte pin, int level) { pins[pin] = level; }
 struct {
   std::string data, reply;
@@ -20,22 +26,32 @@ struct {
 } Serial;
 #include "../StepperUSB/StepperUSB.ino"
 
+bool enabled() { return pins[7] == HIGH && pins[6] == HIGH; }
+bool released() { return pins[7] == LOW && pins[6] == LOW; }
+void step() {
+  loop();
+  assert(enabled() || released());  // Never only one bridge
+}
 void input(std::string s) {
   Serial.data = s + "\n";
-  while (Serial.available()) loop();
+  while (Serial.available()) step();
 }
 void tick(int ms) {
-  while (ms--) { ++clockMs; loop(); }
+  while (ms--) { ++clockMs; step(); }
 }
 int pattern() {
   return pins[8] + 2*pins[9] + 4*pins[10] + 8*pins[11];
 }
 int main() {
+  for (int &pin : pins) pin = unset;
+  for (int &mode : modes) mode = unset;
   setup();
-  assert(!pins[7]);
+  assert(released());
+  for (int pin = 0; pin < 14; ++pin)
+    assert(modes[pin] == (pin >= 6 && pin <= 11 ? OUTPUT : unset));
   input("+60\r");
   tick(600);
-  assert(rpm == 60 && pins[7]);
+  assert(rpm == 60 && enabled());
   int p = phase;
   tick(5);
   assert(phase == (p+1)%4 && pattern() == patterns[phase]);
@@ -48,16 +64,17 @@ int main() {
   tick(5);
   assert(phase == (p+3)%4 && pattern() == patterns[phase]);
   tick(295);
-  assert(!pins[7] && target == 0);
+  assert(released() && target == 0);
   for (auto bad : {"121", "-121", "9x", "", "-", "0000001"}) {
     input("120");
     tick(100);
-    assert(pins[7]);
+    assert(enabled());
     input(bad);
-    assert(!pins[7] && Serial.reply == "ERR");
+    assert(released() && Serial.reply == "ERR");
   }
   input("-120");
   tick(500);
+  assert(enabled());
   input("0");
-  assert(!pins[7] && Serial.reply == "OK");
+  assert(released() && Serial.reply == "OK");
 }

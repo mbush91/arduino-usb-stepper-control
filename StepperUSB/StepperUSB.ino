@@ -1,5 +1,5 @@
 // Uno R3, dual L298N bridge, 200 full steps per revolution.
-const byte enablePin = 7;  // Both ENA and ENB, with a common pull-down
+const byte enablePins[] = {7, 6};  // ENA, ENB. Always switched together
 const byte inputs[] = {8, 9, 10, 11};
 const byte patterns[] = {0x5, 0x6, 0xA, 0x9};  // Bit 0 is IN1
 const int maxRpm = 120;
@@ -8,14 +8,18 @@ int target = 0, rpm = 0;
 byte phase = 0;
 uint32_t lastCommand, lastRamp, lastStep;
 
+void setEnables(byte level) {
+  for (byte pin : enablePins) digitalWrite(pin, level);
+}
+
 void releaseMotor() {
-  digitalWrite(enablePin, LOW);
+  setEnables(LOW);
   rpm = target = 0;
 }
 
 void setup() {
-  digitalWrite(enablePin, LOW);
-  pinMode(enablePin, OUTPUT);
+  setEnables(LOW);  // Before OUTPUT, so neither enable pulses HIGH
+  for (byte pin : enablePins) pinMode(pin, OUTPUT);
   for (byte pin : inputs) pinMode(pin, OUTPUT);
   Serial.begin(115200);
   Serial.println(F("READY"));
@@ -83,5 +87,5 @@ void loop() {
   phase = (phase + (rpm > 0 ? 1 : 3)) & 3;
   for (byte i = 0; i < 4; ++i)
     digitalWrite(inputs[i], (patterns[phase] >> i) & 1);
-  digitalWrite(enablePin, HIGH);
+  setEnables(HIGH);
 }
