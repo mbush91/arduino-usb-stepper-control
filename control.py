@@ -6,6 +6,8 @@ import time
 
 import serial
 
+RESET = "reset"
+
 
 def read_commands(commands):
     while True:
@@ -16,6 +18,9 @@ def read_commands(commands):
         if line.lower() == "q":
             commands.put(None)
             return
+        if line.lower() == RESET:
+            commands.put(RESET)
+            continue
         try:
             speed = int(line or "0")
             if not -360 <= speed <= 360:
@@ -37,25 +42,6 @@ def send(port, speed):
     return True
 
 
-def recover(port, commands, speed):
-    """Stop after a rejected speed. Return False if the user already quit."""
-    send(port, 0)  # Also rearms the Uno after its run limit.
-    # Drop input typed before the notice so it cannot restart the motor.
-    while True:
-        try:
-            if commands.get_nowait() is None:
-                return False
-        except queue.Empty:
-            break
-    print(
-        f"Uno rejected {speed} RPM and released the motor. It has probably "
-        "reached the 15-minute run limit.\n"
-        "It will stay stopped. Check the motor and driver are not too hot, "
-        "then enter a new RPM to start again, or q to quit."
-    )
-    return True
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port", help="e.g. /dev/ttyACM0 or COM3")
@@ -64,28 +50,47 @@ def main():
     with serial.Serial(args.port, 115200, timeout=0.5, write_timeout=0.5) as port:
         time.sleep(2)  # Uno resets when the serial port opens.
         port.reset_input_buffer()
+        speed = 0
+        locked = False  # Set by ERR. Send nothing until the user types reset.
         try:
-            speed = 0
             send(port, speed)
             print("Enter RPM (-360 to 360), Enter to stop, q to quit.")
             threading.Thread(target=read_commands, args=(commands,), daemon=True).start()
             while True:
                 try:
-                    speed = commands.get(timeout=0.25)
-                    if speed is None:
-                        break
-                    print(f"Target {speed} RPM")
+                    command = commands.get(timeout=0.25)
                 except queue.Empty:
-                    pass  # Refresh the watchdog while waiting for keyboard input.
-                if not send(port, speed):
-                    if not recover(port, commands, speed):
+                    if locked:
+                        continue
+                    command = speed  # Refresh the watchdog.
+                else:
+                    if command is None:
                         break
-                    speed = 0
+                    if command == RESET:
+                        speed = 0
+                        send(port, speed)
+                        locked = False
+                        print("Motor stopped. Enter a new RPM to start.")
+                        continue
+                    if locked:
+                        print(f"Ignored {command}. Type reset first, or q to quit.")
+                        continue
+                    print(f"Target {command} RPM")
+                speed = command
+                if not send(port, speed):
+                    locked = True
+                    print(
+                        f"Uno rejected {speed} RPM and released the motor. It has "
+                        "probably reached the 15-minute run limit.\n"
+                        "Check the motor and driver are not too hot. Type reset, "
+                        "then a new RPM, to start again, or q to quit."
+                    )
         except KeyboardInterrupt:
             pass
         finally:
-            port.write(b"0\n")
-            port.flush()
+            if not locked:  # A rejected speed has already released the motor.
+                port.write(b"0\n")
+                port.flush()
 
 
 if __name__ == "__main__":

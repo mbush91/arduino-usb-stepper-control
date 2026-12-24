@@ -69,6 +69,7 @@ Secure the unloaded motor and keep motor power off while starting the script, be
 | 45 | Ramp to 45 RPM |
 | -15 | Ramp through zero and reverse |
 | 0 or blank line | Immediately release both coils and reset the 15-minute limit |
+| reset | Needed after the Uno rejects a speed, such as at the 15-minute limit. Stops the motor and allows a new speed |
 | q | Stop and exit |
 
 Range is **−360 to +360 whole RPM**, ramped at 100 RPM/s, so 300 RPM takes about 3 seconds. This is the command limit, not a guaranteed speed. Attainable speed depends on the load, supply, driver and motor, and torque falls as speed rises. Speed is commanded, with no encoder feedback, so a stalled motor is not detected. Increase speed gradually. If it buzzes or stalls, stop and check coil pairs, then try a lower speed. If direction is reversed, swap black and green with power off. Stop and turn motor power off before unplugging USB or restarting the script. Released motors have no powered holding torque.
@@ -77,9 +78,9 @@ Range is **−360 to +360 whole RPM**, ramped at 100 RPM/s, so 300 RPM takes abo
 
 The Uno releases both coils 15 minutes after the first nonzero command, including ramp time. Refreshes, speed changes and reversals do not extend this. The motor then stays off until the Uno receives a valid `0`.
 
-At the limit `control.py` explains the stop, sends `0` and keeps the motor stopped. Check the motor and driver temperature, then enter a new RPM to start another run. Speeds typed before the message are discarded.
+At the limit `control.py` explains the stop and sends nothing more. Check the motor and driver temperature, type `reset`, then enter a new RPM to start another run. Until you type `reset`, it ignores everything except `q`, including `0`, blank lines and speeds typed before the message.
 
-To start a fresh 15 minutes sooner, enter `0` and then the new speed. There is no enforced cooling time, and resetting the Uno also clears the limit, so this does not replace watching the temperature.
+To start a fresh 15 minutes before the limit, enter `0` and then the new speed. There is no enforced cooling time, and resetting the Uno also clears the limit, so this does not replace watching the temperature.
 
 ## Automation and builds
 
