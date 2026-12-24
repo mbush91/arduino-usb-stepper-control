@@ -77,7 +77,7 @@ To start a fresh 15 minutes before the limit, enter `0` and then the new speed. 
 
 ## Automation and builds
 
-USB serial uses 115200 baud, 8N1. Opening the port resets the Uno, and brief motor movement is normal. Wait for `READY`, then send signed decimal RPM followed by LF or CRLF every 250 ms. Expect `OK`. Invalid lines return `ERR` and release the coils. After 1.5 seconds without a valid command the Uno releases both coils. A single Serial Monitor command therefore runs only briefly. At the 15-minute limit the Uno sends nothing by itself, but answers every nonzero command with `ERR` until it receives a valid `0`. Invalid lines and the 1.5-second timeout stop the motor without resetting the 15 minutes. Do not send `0` and restart automatically after `ERR`.
+USB serial uses 115200 baud, 8N1. Opening the port resets the Uno. Wait for `READY`, then send signed decimal RPM followed by LF or CRLF every 250 ms. Expect `OK`. Invalid lines return `ERR` and release the coils. After 1.5 seconds without a valid command the Uno releases both coils. A single Serial Monitor command therefore runs only briefly. At the 15-minute limit the Uno sends nothing by itself, but answers every nonzero command with `ERR` until it receives a valid `0`. Invalid lines and the 1.5-second timeout stop the motor without resetting the 15 minutes. Do not send `0` and restart automatically after `ERR`.
 
 [GitHub Actions](https://github.com/mbush91/arduino-usb-stepper-control/actions/workflows/build.yml) tests and compiles every push and pull request. Download **uno-usb-stepper** from a successful run. To flash the extracted binary with [Arduino CLI](https://arduino.github.io/arduino-cli/), install the AVR core and run from the extracted directory:
 
