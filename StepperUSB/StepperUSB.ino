@@ -4,9 +4,11 @@ const byte inputs[] = {8, 9, 10, 11};
 const byte patterns[] = {0x5, 0x6, 0xA, 0x9};  // Bit 0 is IN1
 const int maxRpm = 360;
 const uint32_t timeoutMs = 1500;
+const uint32_t maxRunMs = 900000;  // 15 minutes, including ramps
 int target = 0, rpm = 0;
 byte phase = 0;
-uint32_t lastCommand, lastRamp, lastStep;
+uint32_t lastCommand, lastRamp, lastStep, runStart;
+bool runTiming = false, runExpired = false;  // Only a valid 0 clears these
 
 void setEnables(byte level) {
   for (byte pin : enablePins) digitalWrite(pin, level);
@@ -17,6 +19,13 @@ void releaseMotor() {
   rpm = target = 0;
 }
 
+// Latch, so the result stays correct when millis() rolls over.
+void enforceRunLimit() {
+  if (!runTiming || runExpired || millis() - runStart < maxRunMs) return;
+  runExpired = true;
+  releaseMotor();
+}
+
 void setup() {
   setEnables(LOW);  // Before OUTPUT, so neither enable pulses HIGH
   for (byte pin : enablePins) pinMode(pin, OUTPUT);
@@ -25,7 +34,7 @@ void setup() {
   Serial.println(F("READY"));
 }
 
-// Accept only a signed integer. Any malformed line releases the motor.
+// Accept only a signed integer. Any rejected line releases the motor.
 bool command(const char *s) {
   int sign = 1;
   if (*s == '-' || *s == '+') {
@@ -38,9 +47,16 @@ bool command(const char *s) {
     value = value * 10 + (*s++ - '0');
     if (value > maxRpm) return false;
   }
+  if (value && runExpired) return false;
   lastCommand = millis();
   target = sign * value;
-  if (!target) releaseMotor();
+  if (!target) {
+    releaseMotor();
+    runTiming = runExpired = false;
+  } else if (!runTiming) {
+    runTiming = true;
+    runStart = lastCommand;
+  }
   return true;
 }
 
@@ -68,6 +84,7 @@ void receiveLine() {
 }
 
 void loop() {
+  enforceRunLimit();
   if (Serial.available()) receiveLine();
   uint32_t now = millis();
   if (!target) return;

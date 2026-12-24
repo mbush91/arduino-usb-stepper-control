@@ -68,14 +68,22 @@ Secure the unloaded motor and keep motor power off while starting the script, be
 | 15 | Start slowly, nominally clockwise viewed from shaft end |
 | 45 | Ramp to 45 RPM |
 | -15 | Ramp through zero and reverse |
-| 0 or blank line | Immediately release both coils |
+| 0 or blank line | Immediately release both coils and reset the 15-minute limit |
 | q | Stop and exit |
 
 Range is **−360 to +360 whole RPM**, ramped at 100 RPM/s, so 300 RPM takes about 3 seconds. This is the command limit, not a guaranteed speed. Attainable speed depends on the load, supply, driver and motor, and torque falls as speed rises. Speed is commanded, with no encoder feedback, so a stalled motor is not detected. Increase speed gradually. If it buzzes or stalls, stop and check coil pairs, then try a lower speed. If direction is reversed, swap black and green with power off. Stop and turn motor power off before unplugging USB or restarting the script. Released motors have no powered holding torque.
 
+### 15-minute run limit
+
+The Uno releases both coils 15 minutes after the first nonzero command, including ramp time. Refreshes, speed changes and reversals do not extend this. The motor then stays off until the Uno receives a valid `0`.
+
+At the limit `control.py` explains the stop, sends `0` and keeps the motor stopped. Check the motor and driver temperature, then enter a new RPM to start another run. Speeds typed before the message are discarded.
+
+To start a fresh 15 minutes sooner, enter `0` and then the new speed. There is no enforced cooling time, and resetting the Uno also clears the limit, so this does not replace watching the temperature.
+
 ## Automation and builds
 
-USB serial uses 115200 baud, 8N1. Opening the port resets the Uno, so keep motor power off until it sends `READY`. Send signed decimal RPM followed by LF or CRLF every 250 ms. Expect `OK`. Invalid lines return `ERR` and release the coils. After 1.5 seconds without a valid command the Uno releases both coils. A single Serial Monitor command therefore runs only briefly.
+USB serial uses 115200 baud, 8N1. Opening the port resets the Uno, so keep motor power off until it sends `READY`. Send signed decimal RPM followed by LF or CRLF every 250 ms. Expect `OK`. Invalid lines return `ERR` and release the coils. After 1.5 seconds without a valid command the Uno releases both coils. A single Serial Monitor command therefore runs only briefly. At the 15-minute limit the Uno sends nothing by itself, but answers every nonzero command with `ERR` until it receives a valid `0`. Invalid lines and the 1.5-second timeout stop the motor without resetting the 15 minutes. Do not send `0` and restart automatically after `ERR`.
 
 [GitHub Actions](https://github.com/mbush91/arduino-usb-stepper-control/actions/workflows/build.yml) tests and compiles every push and pull request. Download **uno-usb-stepper** from a successful run. To flash the extracted binary with [Arduino CLI](https://arduino.github.io/arduino-cli/), install the AVR core and run from the extracted directory:
 
